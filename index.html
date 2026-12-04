@@ -168,8 +168,8 @@
   </button>
 
   <section id="aviso-https" class="aviso oculto" v-if="sinHttps">
-    ⚠️ Sin HTTPS el navegador no deja usar el GPS. Abre la app por
-    <b>https://ejemplo.org/quemo/</b> (con Tailscale conectado).
+    ⚠️ Sin HTTPS el navegador no deja usar el GPS. Abre la app por una dirección
+    <b>https</b> (GitHub Pages ya la da; en local hace falta un túnel o un certificado).
   </section>
 
   <section id="aviso-gps" :class="['aviso', ui.avisoTipo, { oculto: !ui.aviso, 'bajo-hoja': ui.ajustes }]">
