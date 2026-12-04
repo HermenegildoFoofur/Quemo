@@ -233,7 +233,8 @@
           { headers: { Accept: 'application/json' } });
       } catch (e) {
         // «failed to fetch» = el móvil no llega a ese servidor (Tailscale, DNS o cobertura)
-        throw new Error(`no llego a ${host} desde este dispositivo (¿Tailscale conectado?). ${e.message || e}`);
+        throw new Error(`no llego a ${host}. Si el navegador pidió permiso para «red local», acéptalo; `
+          + `y comprueba que Tailscale esté conectado. (${e.message || e})`);
       }
       if (!r.ok) throw new Error('el servidor de tu almacén respondió ' + r.status);
       const wf = await r.json();
