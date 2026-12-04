@@ -227,9 +227,15 @@
       const dir = String(direccion || '').trim();
       if (!dir.includes('@')) throw new Error('la dirección debe ser usuario@dominio');
       const host = dir.split('@')[1];
-      const r = await fetch(`https://${host}/.well-known/webfinger?resource=acct:${encodeURIComponent(dir)}`,
-        { headers: { Accept: 'application/json' } });
-      if (!r.ok) throw new Error('webfinger ' + r.status);
+      let r;
+      try {
+        r = await fetch(`https://${host}/.well-known/webfinger?resource=acct:${encodeURIComponent(dir)}`,
+          { headers: { Accept: 'application/json' } });
+      } catch (e) {
+        // «failed to fetch» = el móvil no llega a ese servidor (Tailscale, DNS o cobertura)
+        throw new Error(`no llego a ${host} desde este dispositivo (¿Tailscale conectado?). ${e.message || e}`);
+      }
+      if (!r.ok) throw new Error('el servidor de tu almacén respondió ' + r.status);
       const wf = await r.json();
       const almacen = (wf.links || []).find((l) => l.rel === 'remoteStorage');
       const autoriza = (wf.links || []).find((l) => String(l.rel).includes('remotestorage'));
