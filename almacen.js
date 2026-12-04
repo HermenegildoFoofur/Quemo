@@ -119,10 +119,20 @@
       const rs = this._cliente();
       if (this.widget || typeof window.Widget !== 'function') return this.widget || null;
       try {
-        this.widget = new window.Widget(rs, { leavingOpen: true, autoCloseAfter: 2500 });
+        // El widget solo INFORMA y deja desconectar: el permiso lo pide esta app con código
+        // y PKCE. Su botón de conectar usa el flujo del fragmento, que en una PWA instalada
+        // se pierde — por eso no se le deja llevar la voz cantante.
+        this.widget = new window.Widget(rs, { leavingOpen: false, autoCloseAfter: 1500 });
         this.widget.attach();
       } catch (e) { this.ultimoError = 'widget: ' + e.message; }
       return this.widget;
+    },
+
+    /** Quitar el widget de la pantalla (al cambiar de almacén o desconectar). */
+    desmontarWidget() {
+      try { if (this.widget && this.widget.destroy) this.widget.destroy(); } catch (_) { /* nada */ }
+      this.widget = null;
+      try { document.querySelectorAll('#remotestorage-widget, .remotestorage-widget').forEach((n) => n.remove()); } catch (_) { /* nada */ }
     },
 
     direccion() { return localStorage.getItem(CLAVE_DIR) || ''; },
@@ -179,6 +189,7 @@
 
     /** Tirar el cliente para que el siguiente arranque use otra cuenta. */
     olvidarCliente() {
+      this.desmontarWidget();
       this.rs = null; this.scope = null; this.conectado = false; this.token = '';
     },
 
@@ -205,6 +216,7 @@
         this.scope = rs.scope(`/${CARPETA}/`);
         this.conectado = true;
         Cuentas.sellar(dir);
+        this.montarWidget();
       } else {
         this.conectado = false;
       }

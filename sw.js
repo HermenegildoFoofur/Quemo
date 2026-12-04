@@ -4,7 +4,7 @@
    recargar, seguías viendo la versión vieja: el navegador servía del caché y no
    llegaba a pedir el archivo nuevo. Con cobertura siempre se ve lo último; sin
    cobertura se usa la copia guardada (que es para lo que existe la app). */
-const CACHE_NAME = 'quemo-pub-v8';
+const CACHE_NAME = 'quemo-pub-v9';
 const SHELL = [
   './', './index.html', './app.vue.js', './tailwind.css', './manifest.json',
   './icono.svg', './leaflet.js', './leaflet.css', './almacen.js', './cache.js', './red.js', './remotestorage.min.js', './remotestorage-widget.js',
