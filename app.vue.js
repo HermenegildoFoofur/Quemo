@@ -459,6 +459,14 @@ const MODOS = [
        etiqueta y permiso); aquí solo se enseña la lista y se cambia de uno a otro. */
     const cuentas = ref([]);
 
+/** El nombre del almacén en uso, sin el dominio: «adela», o la etiqueta que le puso. */
+    const nombreCuenta = computed(() => {
+      const dir = String(almacenEstado.direccion || (window.Almacen?.remoto?.direccion ? window.Almacen.remoto.direccion() : '') || '');
+      if (!dir) return 'sin almacén';
+      const ficha = (cuentas.value || []).find((c) => c.dir === dir);
+      return (ficha && ficha.etiqueta) || dir.split('@')[0];
+    });
+
     function cargarCuentas() {
       try {
         const lista = (window.Almacen?.cuentas?.lista ? window.Almacen.cuentas.lista() : [])
@@ -1946,6 +1954,7 @@ const MODOS = [
       hora: computed(() => ui.horaVivo),
       num, kms, etiquetaDe,
       almacen: almacenEstado, conectarRemoto, probarRemoto,
+      nombreCuenta,
       cuentas, usarCuenta, olvidarCuenta,
       alternarRadial, elegirModo, abrirAjustes, abrirHistorial, guardarPeso,
       historial: computed(() => estado.historial),

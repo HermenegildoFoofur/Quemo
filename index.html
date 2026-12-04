@@ -40,9 +40,10 @@
       <button id="btn-destino" class="chico" aria-label="Buscar destino"
               :aria-pressed="String(ui.destino)" @click.stop="abrirDestino()">📍</button>
       <button id="btn-hoy" class="chico" :aria-label="'Historial de recorridos: ' + historial.length + ', hoy ' + hoy.length"
-              :title="hoy.length + ' hoy'" @click.stop="abrirHistorial()">
-        Historial <b>{{ historial.length }}</b><template v-if="hoy.length"> · hoy {{ hoy.length }}</template>
+              @click.stop="abrirHistorial()">
+        Historial <b>{{ historial.length }}</b> - hoy <b>{{ hoy.length }}</b>
       </button>
+      <span id="chip-cuenta" class="chico" :title="almacen.direccion || 'sin almacén'">{{ nombreCuenta }}</span>
       <button class="chico" aria-label="Ajustes" @click.stop="abrirAjustes()">⚙️</button>
     </div>
   </header>
