@@ -740,10 +740,34 @@ select:focus, input:focus {
 .lista-cuentas .suave { opacity: .6; }
 
 /* Nombre del almacén en uso, junto a la rueda: discreto, sin quitar sitio. */
-#chip-cuenta {
+#btn-cuenta {
   max-width: 7.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   display: inline-flex; align-items: center; gap: .3rem;
   background: rgba(255,255,255,.06); border-radius: 999px; padding: .25rem .6rem;
   font-size: .8rem; opacity: .85;
 }
-@media (max-width: 420px) { #chip-cuenta { max-width: 4.5rem; } }
+@media (max-width: 420px) { #btn-cuenta { max-width: 4.5rem; } }
+
+/* Menú rápido de almacenes: se abre bajo el nombre, encima del mapa. */
+#telon-cuentas { position: fixed; inset: 0; z-index: 55; background: rgba(0,0,0,.18); }
+#menu-cuentas {
+  position: fixed; top: 3.2rem; right: .6rem; z-index: 60;
+  min-width: 15rem; max-width: 20rem; padding: .45rem;
+  background: var(--fondo-panel, #232326); border-radius: .8rem;
+  box-shadow: 0 12px 32px rgba(0,0,0,.45);
+}
+#menu-cuentas .opcion-cuenta {
+  display: flex; align-items: center; gap: .5rem; width: 100%;
+  padding: .55rem .6rem; border-radius: .6rem; text-align: left;
+  background: transparent; border: 0; color: inherit; font: inherit; cursor: pointer;
+}
+#menu-cuentas .opcion-cuenta:hover { background: rgba(255,255,255,.07); }
+#menu-cuentas .opcion-cuenta.activa { background: rgba(255,255,255,.12); }
+#menu-cuentas .opcion-cuenta b { font-weight: 600; }
+#menu-cuentas .opcion-cuenta small {
+  flex: 1; min-width: 0; opacity: .6; font-size: .75rem;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+#menu-cuentas .opcion-cuenta .marca { opacity: .9; }
+#menu-cuentas .opcion-cuenta.agregar { opacity: .85; font-size: .9rem; }
+#menu-cuentas .nota { margin: .35rem .55rem .5rem; font-size: .8rem; opacity: .7; }

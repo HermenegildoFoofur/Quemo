@@ -43,10 +43,25 @@
               @click.stop="abrirHistorial()">
         Historial <b>{{ historial.length }}</b> - hoy <b>{{ hoy.length }}</b>
       </button>
-      <span id="chip-cuenta" class="chico" :title="almacen.direccion || 'sin almacén'">{{ nombreCuenta }}</span>
+      <button id="btn-cuenta" class="chico" :title="almacen.direccion || 'sin almacén'"
+              :aria-expanded="String(ui.cuentas)" aria-label="Cambiar de almacén"
+              @click.stop="alternarCuentas()">{{ nombreCuenta }}</button>
       <button class="chico" aria-label="Ajustes" @click.stop="abrirAjustes()">⚙️</button>
     </div>
   </header>
+
+  <!-- cambio rápido de almacén: el que está en uso, y los demás a un toque -->
+  <div id="telon-cuentas" v-if="ui.cuentas" @click="ui.cuentas = false"></div>
+  <div id="menu-cuentas" v-if="ui.cuentas" role="dialog" aria-label="Cambiar de almacén" @click.stop>
+    <button v-for="c in cuentas" :key="c.dir" class="opcion-cuenta"
+            :class="{ activa: c.dir === almacen.direccion }" @click="elegirCuenta(c.dir)">
+      <b>{{ c.etiqueta }}</b>
+      <small>{{ c.dir }}</small>
+      <span class="marca" v-if="c.dir === almacen.direccion">✓</span>
+    </button>
+    <p class="nota" v-if="!cuentas.length">Todavía no hay ningún almacén conectado.</p>
+    <button class="opcion-cuenta agregar" @click="configurarCuentas()">＋ Añadir o configurar</button>
+  </div>
 
   <section id="arriba-datos">
     <button type="button" class="pildora tiempo con-ruta" v-if="textoQueda"

@@ -107,7 +107,7 @@ function haversine(a, b) {
 createApp({
   setup() {
     const ui = reactive({
-      radial: false, ajustes: false, historial: false,
+      radial: false, ajustes: false, historial: false, cuentas: false,
       recuperar: false, rcDatos: '', pesoNota: '',
       detalle: false, detalleId: '', detalleTitulo: '', detalleResumen: '',
       destino: false, pasos: false, punto: false, marcando: false,
@@ -474,6 +474,26 @@ const MODOS = [
           .sort((a, b) => String(b.ultimo || '').localeCompare(String(a.ultimo || '')));
         cuentas.value = lista;
       } catch (_) { cuentas.value = []; }
+    }
+
+    /** Abrir/cerrar el menú de almacenes de la barra. */
+    function alternarCuentas() {
+      ui.cuentas = !ui.cuentas;
+      if (ui.cuentas) { cargarCuentas(); ui.ajustes = false; ui.historial = false; ui.destino = false; }
+    }
+
+    /** Elegir almacén desde el menú rápido. */
+    async function elegirCuenta(dir) {
+      ui.cuentas = false;
+      if (dir === almacenEstado.direccion && window.Almacen?.remoto?.conectado) return;
+      await usarCuenta(dir);
+    }
+
+    /** Del menú rápido a la rueda, para conectar uno nuevo. */
+    function configurarCuentas() {
+      ui.cuentas = false;
+      ui.ajustes = false;
+      abrirAjustes();
     }
 
     async function usarCuenta(dir) {
@@ -1955,7 +1975,7 @@ const MODOS = [
       num, kms, etiquetaDe,
       almacen: almacenEstado, conectarRemoto, probarRemoto,
       nombreCuenta,
-      cuentas, usarCuenta, olvidarCuenta,
+      cuentas, usarCuenta, olvidarCuenta, alternarCuentas, elegirCuenta, configurarCuentas,
       alternarRadial, elegirModo, abrirAjustes, abrirHistorial, guardarPeso,
       historial: computed(() => estado.historial),
       abrirRecorrido, cerrarDetalle, volverAlHistorial, verMasHistorial, hoyDe, fechaCorta,
