@@ -14,7 +14,9 @@
   'use strict';
 
   const CLAVE_MODO = 'quemo.almacen';        // 'mongo' | 'remoto'
-  const CLAVE_DIR = 'quemo.remoto.direccion'; // usuario@dominio
+  const CLAVE_DIR = 'quemo.remoto.direccion'; // usuario@dominio (la cuenta activa)
+  const CLAVE_CUENTAS = 'quemo.cuentas';      // [{dir, etiqueta, ultimo}] — sin secretos
+  const CLAVE_CUENTA = 'quemo.cuenta.';       // + dir -> {href, auth, version, token}
   const CARPETA = 'quemo';
 
   /* --------------------------------------------------------------- Mongo */
@@ -163,6 +165,7 @@
         this.scope = rs.scope(`/${CARPETA}/`);
         this.conectado = true;
         this.direccionActual = dir;
+        Cuentas.sellar(dir);
         localStorage.setItem('quemo.remoto.ultimoCanje', 'permiso obtenido');
         try { history.replaceState(null, '', location.pathname); } catch (_) {}
         this.avisa();
@@ -172,6 +175,11 @@
         localStorage.setItem('quemo.remoto.ultimoCanje', this.ultimoError);
         this.avisa(); return false;
       }
+    },
+
+    /** Tirar el cliente para que el siguiente arranque use otra cuenta. */
+    olvidarCliente() {
+      this.rs = null; this.scope = null; this.conectado = false; this.token = '';
     },
 
     /**
@@ -196,6 +204,7 @@
         rs.remote.configure({ userAddress: dir, href, storageApi: version, token });
         this.scope = rs.scope(`/${CARPETA}/`);
         this.conectado = true;
+        Cuentas.sellar(dir);
       } else {
         this.conectado = false;
       }
@@ -342,6 +351,7 @@
         this.scope = rs.scope(`/${CARPETA}/`);
         this.conectado = true;
         this.direccionActual = dir;
+        Cuentas.sellar(dir);
       }
       try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {}
       this.avisa();
@@ -381,18 +391,21 @@
       try { return JSON.parse(texto); } catch (_) { return null; }
     },
 
+    /** Las fichas de una carpeta: {nombre: {ETag, …}}. Una sola petición, sin los documentos. */
     async lista(carpeta) {
-      if (!this.scope) return [];
+      if (!this.scope) return {};
       const l = await this.scope.getListing(carpeta.endsWith('/') ? carpeta : carpeta + '/', { maxAge: 0 });
       // getListing() devuelve YA el mapa de fichas ({nombre: {ETag,…}}), no un objeto con
       // `items` dentro: leer `l.items` daba siempre vacío, así que no se pedía ni un recorrido.
       const fichas = l && l.items ? l.items : (l || {});
-      return Object.keys(fichas).filter((n) => n.endsWith('.json'));
+      const salida = {};
+      for (const n of Object.keys(fichas)) if (n.endsWith('.json')) salida[n] = fichas[n];
+      return salida;
     },
 
     /** Cuántos recorridos hay guardados aquí (para poder enseñarlo). */
     async contarActividades() {
-      try { return (await this.lista('actividades')).length; } catch (_) { return -1; }
+      try { return Object.keys(await this.lista('actividades')).length; } catch (_) { return -1; }
     },
 
     async quitar(ruta) {
@@ -402,14 +415,30 @@
 
     /* --- datos de la app --- */
 
+    /**
+     * Los recorridos, tirando de la copia local: se pide el listado (una petición con las
+     * ETags) y solo se descargan los documentos nuevos o cambiados. Un recorrido grabado ya
+     * no cambia, así que en el uso normal esto es una petición y ni un documento.
+     */
     async actividades(dia) {
-      const nombres = await this.lista('actividades');
+      const fichas = await this.lista('actividades');
+      const cuenta = this.direccion() || 'local';
       const todas = [];
-      for (const n of nombres) {
-        const a = await this.leer(`actividades/${n}`);
-        if (!a) continue;
-        if (dia && a.fecha !== dia) continue;
-        const { puntos, ...cabecera } = a;
+      for (const n of Object.keys(fichas)) {
+        const clave = `${cuenta}|actividades/${n}`;
+        const etag = (fichas[n] && fichas[n].ETag) || '';
+        let doc = null;
+        if (window.Cache) {
+          const guardado = await window.Cache.leer(clave);
+          if (guardado && guardado.etag === etag && guardado.cuerpo) doc = guardado.cuerpo;
+        }
+        if (!doc) {
+          doc = await this.leer(`actividades/${n}`);
+          if (doc && window.Cache) await window.Cache.guardar(clave, doc, etag);
+        }
+        if (!doc) continue;
+        if (dia && String(doc.fecha || doc.inicio || '').slice(0, 10) !== dia) continue;
+        const { puntos, ...cabecera } = doc;
         todas.push(cabecera);
       }
       return todas.sort((x, y) => String(y.inicio).localeCompare(String(x.inicio)));
@@ -511,7 +540,74 @@
 
   /* ------------------------------------------------------------- fachada */
 
-  let activo = Mongo;
+  let activo = Remoto;   // esta versión no tiene servidor: el almacén es siempre el remote
+
+  /**
+   * Varios almacenes en el mismo móvil: la ficha de cada uno vive en local (dirección, dónde
+   * está su almacén y su permiso). La cuenta activa sigue usando las claves de siempre, así
+   * el resto del código no cambia: cambiar de almacén es copiar su ficha a las claves vivas.
+   */
+  const Cuentas = {
+    lista() {
+      try { return JSON.parse(localStorage.getItem(CLAVE_CUENTAS) || '[]'); } catch (_) { return []; }
+    },
+    guardar(lista) { localStorage.setItem(CLAVE_CUENTAS, JSON.stringify(lista)); },
+    activa() { return localStorage.getItem(CLAVE_DIR) || ''; },
+
+    /** Guarda (o actualiza) la ficha de la cuenta viva. Sin permiso no hay ficha. */
+    sellar(dir, etiqueta) {
+      const d = String(dir || this.activa() || '').trim();
+      if (!d) return;
+      const cfg = {
+        href: (localStorage.getItem('quemo.remoto.almacen') || '').replace(/\/+$/, ''),
+        auth: localStorage.getItem('quemo.remoto.auth') || '',
+        version: localStorage.getItem('quemo.remoto.version') || '',
+        token: localStorage.getItem('quemo.remoto.token') || '',
+        guardado: new Date().toISOString(),
+      };
+      if (!cfg.token) return;
+      localStorage.setItem(CLAVE_CUENTA + d, JSON.stringify(cfg));
+      const lista = this.lista();
+      const i = lista.findIndex((x) => x.dir === d);
+      const ficha = { dir: d, etiqueta: etiqueta || (i >= 0 ? lista[i].etiqueta : d.split('@')[0]), ultimo: new Date().toISOString() };
+      if (i >= 0) lista[i] = { ...lista[i], ...ficha }; else lista.push(ficha);
+      this.guardar(lista);
+    },
+
+    /** Pone esa cuenta como la viva (sus claves pasan a ser las de siempre). */
+    cambiar(dir) {
+      const d = String(dir || '').trim();
+      let cfg = null;
+      try { cfg = JSON.parse(localStorage.getItem(CLAVE_CUENTA + d) || 'null'); } catch (_) { cfg = null; }
+      if (!cfg || !cfg.token) throw new Error('ese almacén no tiene permiso guardado: hay que conectarlo');
+      localStorage.setItem(CLAVE_DIR, d);
+      localStorage.setItem('quemo.remoto.almacen', cfg.href || '');
+      localStorage.setItem('quemo.remoto.auth', cfg.auth || '');
+      localStorage.setItem('quemo.remoto.version', cfg.version || 'draft-dejong-remotestorage-22');
+      localStorage.setItem('quemo.remoto.token', cfg.token);
+      return d;
+    },
+
+    olvidar(dir) {
+      const d = String(dir || '').trim();
+      localStorage.removeItem(CLAVE_CUENTA + d);
+      this.guardar(this.lista().filter((x) => x.dir !== d));
+      if (window.Cache) window.Cache.borrarCuenta(d);
+      if (this.activa() === d) {
+        ['quemo.remoto.almacen', 'quemo.remoto.auth', 'quemo.remoto.version', 'quemo.remoto.token', CLAVE_DIR]
+          .forEach((k) => localStorage.removeItem(k));
+      }
+      return d;
+    },
+
+    renombrar(dir, etiqueta) {
+      const lista = this.lista();
+      const i = lista.findIndex((x) => x.dir === dir);
+      if (i < 0) return;
+      lista[i] = { ...lista[i], etiqueta: String(etiqueta || '').trim() || lista[i].dir.split('@')[0] };
+      this.guardar(lista);
+    },
+  };
 
   window.Almacen = {
     get nombre() { return activo.nombre; },
@@ -542,6 +638,18 @@
         });
       }
       return activo.nombre;
+    },
+
+    /** Los almacenes configurados en este móvil (sin secretos: dirección y etiqueta). */
+    cuentas: Cuentas,
+
+    /** Cambiar de almacén sin recargar: se pone su ficha y se prepara el cliente. */
+    async usarCuenta(dir) {
+      Cuentas.cambiar(dir);
+      Remoto.olvidarCliente();
+      await Remoto.preparar(dir);
+      Cuentas.sellar(dir);
+      return dir;
     },
 
     remoto: Remoto,

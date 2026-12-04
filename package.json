@@ -2,6 +2,7 @@
   "name": "quemo",
   "private": true,
   "scripts": {
-    "css": "tailwindcss -i web/estilos.css -o web/tailwind.css --minify"
+    "css": "tailwindcss -i web/estilos.css -o web/tailwind.css --minify",
+    "test": "node --test tests/"
   }
 }

@@ -454,6 +454,49 @@ const MODOS = [
     }
 
     /* ------------------------------------------------------- dónde se guarda */
+    /* ---------------------------------------------------------- almacenes
+       Varios remoteStorage en el mismo móvil. La ficha de cada uno vive en local (dirección,
+       etiqueta y permiso); aquí solo se enseña la lista y se cambia de uno a otro. */
+    const cuentas = ref([]);
+
+    function cargarCuentas() {
+      try {
+        const lista = (window.Almacen?.cuentas?.lista ? window.Almacen.cuentas.lista() : [])
+          .slice()
+          .sort((a, b) => String(b.ultimo || '').localeCompare(String(a.ultimo || '')));
+        cuentas.value = lista;
+      } catch (_) { cuentas.value = []; }
+    }
+
+    async function usarCuenta(dir) {
+      try {
+        almacenEstado.nota = 'Cambiando a ' + dir + '…';
+        await window.Almacen.usarCuenta(dir);
+        almacenEstado.direccion = dir;
+        cargarCuentas();
+        await cargarHistorial({ mas: false });
+        almacenEstado.nota = 'Ahora guardo en ' + dir + ' · ' + estado.historial.length + ' recorridos';
+      } catch (e) {
+        almacenEstado.nota = 'No pude cambiar de almacén: ' + (e && e.message ? e.message : e);
+      }
+    }
+
+    async function olvidarCuenta(dir) {
+      try {
+        window.Almacen.cuentas.olvidar(dir);
+        const eraLaActiva = dir === almacenEstado.direccion;
+        cargarCuentas();
+        if (eraLaActiva) {
+          almacenEstado.direccion = window.Almacen.remoto.direccion() || '';
+          estado.historial = [];
+          estado.hoy = [];
+        }
+        almacenEstado.nota = 'Olvidé ' + dir + ' en este móvil. Tus recorridos siguen en su servidor.';
+      } catch (e) {
+        almacenEstado.nota = 'No pude olvidar ese almacén: ' + (e && e.message ? e.message : e);
+      }
+    }
+
     function refrescarAlmacen() {
       if (!window.Almacen) return;
       almacenEstado.nombre = window.Almacen.nombre;
@@ -1849,6 +1892,7 @@ const MODOS = [
     onMounted(async () => {
       pintaMapa();
       refrescarAlmacen();
+      cargarCuentas();
       // con remoteStorage, hasta que la biblioteca no está lista no hay nada que leer:
       // pedir el historial antes daba una lista vacía y parecía que se habían perdido los datos.
       try { await (window.Almacen?.listo ? window.Almacen.listo() : Promise.resolve()); } catch (_) { /* nada */ }
@@ -1902,6 +1946,7 @@ const MODOS = [
       hora: computed(() => ui.horaVivo),
       num, kms, etiquetaDe,
       almacen: almacenEstado, conectarRemoto, probarRemoto,
+      cuentas, usarCuenta, olvidarCuenta,
       alternarRadial, elegirModo, abrirAjustes, abrirHistorial, guardarPeso,
       historial: computed(() => estado.historial),
       abrirRecorrido, cerrarDetalle, volverAlHistorial, verMasHistorial, hoyDe, fechaCorta,

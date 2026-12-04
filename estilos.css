@@ -725,3 +725,16 @@ select:focus, input:focus {
 }
 .pildora.con-ruta:active { transform: scale(.97); }
 .pildora.con-ruta[aria-expanded="true"] { border-color: var(--color-datos); }
+
+/* Almacenes guardados en Ajustes: uno por fila, con el que está en uso marcado. */
+.lista-cuentas { list-style: none; padding: 0; margin: .5rem 0 0; }
+.lista-cuentas li {
+  display: flex; align-items: center; gap: .6rem;
+  padding: .5rem .6rem; border-radius: .6rem;
+  background: rgba(255,255,255,.04); margin-bottom: .4rem;
+}
+.lista-cuentas li.activa { outline: 1px solid rgba(255,255,255,.18); }
+.lista-cuentas .quien { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.lista-cuentas .quien small { opacity: .6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lista-cuentas .marca { font-size: .8rem; opacity: .7; }
+.lista-cuentas .suave { opacity: .6; }

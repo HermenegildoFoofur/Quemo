@@ -193,6 +193,24 @@
       propio con <a href="https://github.com/FreedomBox/remotestorage-server" target="_blank"
       rel="noopener noreferrer">remoteStorage Server</a>).</p>
 
+    <!-- almacenes guardados en este móvil: se cambia con un toque -->
+    <div id="cuentas" v-if="cuentas.length">
+      <h3 style="margin-top:1rem">Tus almacenes</h3>
+      <ul class="lista-cuentas">
+        <li v-for="c in cuentas" :key="c.dir" :class="{ activa: c.dir === almacen.direccion }">
+          <span class="quien">
+            <b>{{ c.etiqueta }}</b>
+            <small>{{ c.dir }}</small>
+          </span>
+          <button v-if="c.dir !== almacen.direccion" class="chico" @click="usarCuenta(c.dir)">Usar</button>
+          <span v-else class="marca">en uso</span>
+          <button class="chico suave" @click="olvidarCuenta(c.dir)" :aria-label="'Olvidar ' + c.dir">✕</button>
+        </li>
+      </ul>
+      <p class="nota">Los almacenes se recuerdan solo en este móvil. Si borras los datos del
+        navegador, tendrás que volver a conectarlos (tus recorridos siguen en tu servidor).</p>
+    </div>
+
     <p class="nota" id="almacen-nota">{{ almacen.nota }}</p>
   </section>
 
@@ -333,6 +351,7 @@
 <script src="leaflet.js"></script>
 <script src="remotestorage.min.js"></script>
 <script src="remotestorage-widget.js"></script>
+<script src="cache.js"></script>
 <script src="red.js"></script>
 <script src="almacen.js"></script>
 <script src="app.vue.js"></script>
