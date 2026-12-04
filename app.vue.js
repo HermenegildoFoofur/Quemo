@@ -125,6 +125,7 @@ createApp({
       asistencia: localStorage.getItem('quemo.asistencia') || 'media',
       peso: Number(localStorage.getItem('quemo.peso')) || null,
       grabando: false,
+      historialCargado: false,   // ya se pidió la lista al almacén (aunque esté vacía)
       km: 0,
       velActual: 0,
       inicio: 0,
@@ -377,6 +378,7 @@ const MODOS = [
         const limite = mas ? estado.historial.length + 50 : 50;
         const recorridos = await ALM.historial(limite);
         estado.historial = recorridos || [];
+        estado.historialCargado = true;
         estado.hoy = estado.historial.filter((a) => diaDe(a) === hoyDe());
         if (!estado.historial.length) estado.historialCargado = true;
       } catch (err) {
@@ -1719,6 +1721,8 @@ const MODOS = [
       const act = ficha(estado.km, estado.inicio, fin);
       await guardar(act);
       refrescaHoy();
+      // el total del botón Historial necesita la lista cargada, no solo el día de hoy
+      await cargarHistorial({ mas: false });
       borraTrazo();            // el recorrido ya está guardado: el mapa se limpia
       puntos.length = 0;
       estado.tramos = [];
@@ -1763,10 +1767,12 @@ const MODOS = [
     /* ------------------------------------------------------ historial */
     async function refrescaHoy() {
       try {
-        const actividades = await ALM.actividades();
-        estado.hoy = actividades || [];
-        // y refresca el historial cargado, para que la lista no mienta
-        if (estado.historial.length) await cargarHistorial();
+        // SOLO las de hoy: pedirlas todas llenaba «hoy» con el historial entero
+        const dia = hoyDe();
+        const actividades = await ALM.actividades(dia);
+        estado.hoy = (actividades || []).filter((a) => diaDe(a) === dia);
+        // y el historial, para que el total del botón no se quede viejo tras un recorrido
+        if (estado.historialCargado) await cargarHistorial({ mas: false });
       } catch { /* offline: se queda lo que hubiera */ }
     }
 
