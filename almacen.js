@@ -250,15 +250,34 @@
       }
       if (!r.ok) throw new Error('el servidor de tu almacén respondió ' + r.status);
       const wf = await r.json();
-      const almacen = (wf.links || []).find((l) => l.rel === 'remoteStorage');
-      const autoriza = (wf.links || []).find((l) => String(l.rel).includes('remotestorage'));
+      const enlaces = wf.links || [];
+      const rel = (l) => String((l && l.rel) || '').toLowerCase();
+      // el almacén: el enlace remoteStorage (en cualquier caja)
+      const almacen = enlaces.find((l) => rel(l) === 'remotestorage');
+      /* la autorización: por su rel de la spec, por su propiedad auth-endpoint, o porque su
+         dirección sea /oauth/. NO vale «el primero que se llame parecido»: algunos servidores
+         anuncian un alias `remotestorage` que apunta al propio almacén, y acabas navegando
+         al almacén, que contesta «falta el token». */
+      const autoriza = enlaces.find((l) => rel(l) === 'http://tools.ietf.org/id/draft-dejong-remotestorage')
+        || enlaces.find((l) => {
+          const p = (l && l.properties) || {};
+          return p['auth-endpoint']
+            || p['http://tools.ietf.org/html/rfc6749#section-4.2'];
+        })
+        || enlaces.find((l) => /\/oauth\//.test(String(l && l.href || '')));
       if (!almacen) throw new Error('esa dirección no anuncia remoteStorage');
       // SIN barra final: la biblioteca ya añade la suya al unir con la ruta. Con las dos
       // salía `…/storage/adela//quemo/actividades/`, el servidor buscaba la carpeta con barra
       // delante y el historial aparecía vacío.
       let href = String(almacen.href).replace(/\/+$/, '');
       const user = dir.split('@')[0];
-      const auth = String(autoriza?.href || href.replace(/\/storage\/[^/]+\/?$/, `/oauth/${user}`));
+      const props = (autoriza && autoriza.properties) || {};
+      const auth = String(
+        props['auth-endpoint']
+        || props['http://tools.ietf.org/html/rfc6749#section-4.2']
+        || autoriza?.href
+        || href.replace(/\/storage\/[^/]+\/?$/, `/oauth/${user}`),
+      );
       const version = almacen.properties?.['http://remotestorage.io/spec/version'] || 'draft-dejong-remotestorage-22';
       localStorage.setItem(CLAVE_DIR, dir);
       localStorage.setItem('quemo.remoto.almacen', href);
