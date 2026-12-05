@@ -216,7 +216,7 @@
         this.scope = rs.scope(`/${CARPETA}/`);
         this.conectado = true;
         Cuentas.sellar(dir);
-        this.montarWidget();
+        // widget apagado mientras se comprueba un error de «falta token»
       } else {
         this.conectado = false;
       }
