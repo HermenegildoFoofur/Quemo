@@ -201,8 +201,16 @@
     <p class="nota">Quémo no guarda nada por su cuenta. Tus recorridos, favoritos y tu peso se
       quedan en tu almacén: si algún día dejas de usar la app, tus datos siguen siendo tuyos.</p>
     <div class="fila-input">
-      <input id="inp-remoto" type="text" inputmode="email" autocapitalize="none"
-             placeholder="usuario@tu-servidor.org" :value="almacen.direccion">
+      <select id="sel-tipo" style="flex:1" :value="almacen.tipo" @change="cambiarTipo($event.target.value)">
+        <option value="remotestorage">remoteStorage (usuario@servidor)</option>
+        <option value="solid">Solid (POD)</option>
+      </select>
+    </div>
+    <div class="fila-input">
+      <input id="inp-remoto" type="text" autocapitalize="none"
+             :inputmode="almacen.tipo === 'solid' ? 'url' : 'email'"
+             :placeholder="almacen.tipo === 'solid' ? 'https://tu-pod/ o tu WebID' : 'usuario@tu-servidor.org'"
+             :value="almacen.direccion">
       <button id="btn-remoto" class="chico" @click="conectarRemoto()">Conectar</button>
     </div>
     <p class="nota">¿No tienes almacén? Cualquier servidor de remoteStorage vale (por ejemplo, uno
@@ -368,6 +376,8 @@
 <script src="remotestorage.min.js"></script>
 <script src="remotestorage-widget.js"></script>
 <script src="cache.js"></script>
+<script src="solsdk.js"></script>
+<script src="almacen-solid.js"></script>
 <script src="red.js"></script>
 <script src="almacen.js"></script>
 <script src="app.vue.js"></script>

@@ -16,7 +16,11 @@
   const CLAVE_MODO = 'quemo.almacen';        // 'mongo' | 'remoto'
   const CLAVE_DIR = 'quemo.remoto.direccion'; // usuario@dominio (la cuenta activa)
   const CLAVE_CUENTAS = 'quemo.cuentas';      // [{dir, etiqueta, ultimo}] — sin secretos
-  const CLAVE_CUENTA = 'quemo.cuenta.';       // + dir -> {href, auth, version, token}
+  const CLAVE_CUENTA = 'quemo.cuenta.';       // + dir -> {tipo, href, auth, version, token}
+  const CLAVE_TIPO = 'quemo.remoto.tipo';     // 'remotestorage' | 'solid' (el que se está usando)
+
+  /** Qué clase de almacén es el que está en uso. */
+  const tipoVivo = () => (localStorage.getItem(CLAVE_TIPO) === 'solid' ? 'solid' : 'remotestorage');
   const CARPETA = 'quemo';
 
   /* --------------------------------------------------------------- Mongo */
@@ -199,6 +203,15 @@
      */
     async preparar(direccion) {
       const dir = String(direccion || '').trim();
+      if (tipoVivo() === 'solid') {
+        localStorage.setItem(CLAVE_DIR, dir);
+        localStorage.setItem('quemo.solid.pod', window.Solid.raizPod(dir));
+        const webId = await window.Solid.iniciar();
+        this.conectado = Boolean(webId);
+        this.direccionActual = dir;
+        this.avisa();
+        return dir;
+      }
       if (!dir.includes('@')) throw new Error('la dirección debe ser usuario@dominio');
       localStorage.setItem(CLAVE_DIR, dir);
       const rs = this._cliente();
@@ -330,6 +343,7 @@
      * La vuelta la recoge `usarTokenDeLaUrl()` y el permiso se le pasa a la biblioteca.
      */
     async conectar(direccion) {
+      if (tipoVivo() === 'solid') return window.Solid.entrar(direccion);
       const dir = String(direccion || this.direccion() || '').trim();
       const { auth, href } = await this.descubrir(dir);
       this.direccionActual = dir;
@@ -407,6 +421,11 @@
 
     /** Texto para Ajustes: qué está pasando con la conexión, sin adornos. */
     estado() {
+      if (tipoVivo() === 'solid') {
+        return window.Solid.conectado()
+          ? 'conectado a ' + (window.Solid.webId() || 'tu POD')
+          : 'sin sesión en el POD';
+      }
       if (!this.rs) return 'sin cliente';
       if (this.conectado) return 'conectado a ' + (this.direccionActual || this.direccion());
       if (this.ultimoError) return 'error: ' + this.ultimoError;
@@ -416,12 +435,14 @@
     /* --- ficheros: los maneja la biblioteca (permisos, ETag, caché) --- */
 
     async poner(ruta, objeto) {
+      if (tipoVivo() === 'solid') return window.Solid.poner(ruta, objeto);
       if (!this.scope) throw new Error('remoteStorage sin preparar');
       await this.scope.storeFile('application/json', ruta, JSON.stringify(objeto));
       return objeto;
     },
 
     async leer(ruta) {
+      if (tipoVivo() === 'solid') return window.Solid.leer(ruta);
       if (!this.scope) throw new Error('remoteStorage sin preparar');
       const f = await this.scope.getFile(ruta);
       if (!f || f.data === undefined || f.data === null) return null;
@@ -431,6 +452,7 @@
 
     /** Las fichas de una carpeta: {nombre: {ETag, …}}. Una sola petición, sin los documentos. */
     async lista(carpeta) {
+      if (tipoVivo() === 'solid') return window.Solid.lista(carpeta);
       if (!this.scope) return {};
       const l = await this.scope.getListing(carpeta.endsWith('/') ? carpeta : carpeta + '/', { maxAge: 0 });
       // getListing() devuelve YA el mapa de fichas ({nombre: {ETag,…}}), no un objeto con
@@ -447,6 +469,7 @@
     },
 
     async quitar(ruta) {
+      if (tipoVivo() === 'solid') return window.Solid.quitar(ruta);
       if (!this.scope) return;
       try { await this.scope.remove(ruta); } catch (_) { /* ya no estaba */ }
     },
@@ -597,13 +620,14 @@
       const d = String(dir || this.activa() || '').trim();
       if (!d) return;
       const cfg = {
+        tipo: tipoVivo(),
         href: (localStorage.getItem('quemo.remoto.almacen') || '').replace(/\/+$/, ''),
         auth: localStorage.getItem('quemo.remoto.auth') || '',
         version: localStorage.getItem('quemo.remoto.version') || '',
         token: localStorage.getItem('quemo.remoto.token') || '',
         guardado: new Date().toISOString(),
       };
-      if (!cfg.token) return;
+      if (!cfg.token && cfg.tipo !== 'solid') return;
       localStorage.setItem(CLAVE_CUENTA + d, JSON.stringify(cfg));
       const lista = this.lista();
       const i = lista.findIndex((x) => x.dir === d);
@@ -619,6 +643,7 @@
       try { cfg = JSON.parse(localStorage.getItem(CLAVE_CUENTA + d) || 'null'); } catch (_) { cfg = null; }
       if (!cfg || !cfg.token) throw new Error('ese almacén no tiene permiso guardado: hay que conectarlo');
       localStorage.setItem(CLAVE_DIR, d);
+      localStorage.setItem(CLAVE_TIPO, cfg.tipo === 'solid' ? 'solid' : 'remotestorage');
       localStorage.setItem('quemo.remoto.almacen', cfg.href || '');
       localStorage.setItem('quemo.remoto.auth', cfg.auth || '');
       localStorage.setItem('quemo.remoto.version', cfg.version || 'draft-dejong-remotestorage-22');

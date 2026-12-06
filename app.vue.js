@@ -40,6 +40,7 @@ const API = {
    lo que hacía esta app antes. Las rutas y la búsqueda NO pasan por aquí: son servicios. */
 const almacenEstado = reactive({
   nombre: 'remoto',
+  tipo: localStorage.getItem('quemo.remoto.tipo') || 'remotestorage',
   direccion: '',
   nota: '',
   necesitaCopia: false,  // queda algo en Mongo que no esté en el remote
@@ -466,7 +467,11 @@ const MODOS = [
       const dir = String(almacenEstado.direccion || (window.Almacen?.remoto?.direccion ? window.Almacen.remoto.direccion() : '') || '');
       if (!dir) return 'sin almacén';
       const ficha = (cuentas.value || []).find((c) => c.dir === dir);
-      return (ficha && ficha.etiqueta) || dir.split('@')[0];
+      if (ficha && ficha.etiqueta) return ficha.etiqueta;
+      if (/^https?:\/\//i.test(dir)) {           // POD de Solid: el nombre del servidor
+        try { return new URL(dir).hostname.split('.').slice(0, 2).join('.'); } catch (_) { return 'POD'; }
+      }
+      return dir.split('@')[0];
     });
 
     function cargarCuentas() {
@@ -538,6 +543,16 @@ const MODOS = [
 
     /* Al añadir un remoteStorage o cambiar de cuenta SIEMPRE se pregunta antes qué hacer con
        lo que ya hay: traerlo (fusionando) o empezar vacío. Nunca se decide por su cuenta. */
+    /** Cambiar entre remoteStorage y Solid. */
+    function cambiarTipo(cual) {
+      const tipo = cual === 'solid' ? 'solid' : 'remotestorage';
+      almacenEstado.tipo = tipo;
+      localStorage.setItem('quemo.remoto.tipo', tipo);
+      almacenEstado.nota = tipo === 'solid'
+        ? 'Solid: escribe la dirección de tu POD (o tu WebID) y dale a Conectar.'
+        : 'remoteStorage: escribe tu dirección usuario@servidor.';
+    }
+
     async function conectarRemoto() {
       if (!window.Almacen) return;
       const escrito = (document.getElementById('inp-remoto')?.value || '').trim();
@@ -546,6 +561,7 @@ const MODOS = [
         almacenEstado.nota = 'Falta la dirección, en la forma usuario@dominio.';
         return;
       }
+      localStorage.setItem('quemo.remoto.tipo', almacenEstado.tipo);
       almacenEstado.nota = 'Te llevo a autorizar en ' + dir + '…';
       almacenEstado.direccion = dir;
       try {
@@ -1979,7 +1995,7 @@ const MODOS = [
       textoLlegada, textoFaltaKm, totalHoy, iconoModo, claveActual,
       hora: computed(() => ui.horaVivo),
       num, kms, etiquetaDe,
-      almacen: almacenEstado, conectarRemoto, probarRemoto,
+      almacen: almacenEstado, conectarRemoto, probarRemoto, cambiarTipo,
       nombreCuenta,
       cuentas, usarCuenta, olvidarCuenta, alternarCuentas, elegirCuenta, configurarCuentas,
       alternarRadial, elegirModo, abrirAjustes, abrirHistorial, guardarPeso,
