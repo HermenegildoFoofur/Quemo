@@ -404,11 +404,8 @@ const MODOS = [
         ui.historial = false;
         ui.detalleId = recorrido.id;
         ui.detalleTitulo = `${fechaCorta(recorrido.fecha)} ${recorrido.hora} · ${num(recorrido.km, 2)} km`;
-        ui.detalleResumen =
-          `${iconos[recorrido.modo] || '🏃'} ${recorrido.modo}`
-          + `${recorrido.asistencia ? ` (asistencia ${recorrido.asistencia})` : ''} · `
-          + `${recorrido.minutos} min · ${Math.round(recorrido.kcal)} kcal · `
-          + `media ${num(recorrido.velocidadMedia)} km/h · ${(recorrido.puntos || []).length} puntos`;
+        // la asistencia solo se nombra en la bici eléctrica (ver textos.js)
+        ui.detalleResumen = window.Textos.resumenRecorrido(recorrido, iconos);
         ui.detalle = true;
         await nextTick();
         pintarDetalle(recorrido);
