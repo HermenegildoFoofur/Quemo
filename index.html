@@ -349,7 +349,7 @@
     <ul id="lista-hoy">
       <li v-for="a in historial" :key="a.id" @click="abrirRecorrido(a.id)">
         <b>{{ a.fecha === hoyDe() ? 'Hoy' : fechaCorta(a.fecha) }}</b> {{ a.hora }} —
-        {{ iconos[a.modo] || '🏃' }} {{ num(a.km, 1) }} km · {{ a.minutos }} min ·
+        {{ iconoDe(a.modo) }} {{ num(a.km, 1) }} km · {{ a.minutos }} min ·
         {{ Math.round(a.kcal) }} kcal
         <small v-if="a.tieneDibujo !== false">ver ruta ▸</small>
       </li>

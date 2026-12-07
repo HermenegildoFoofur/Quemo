@@ -40,3 +40,22 @@ test('un modo desconocido no rompe el resumen', () => {
   assert.ok(texto.includes('patinete'));
   assert.ok(texto.includes('0 puntos'));
 });
+
+test('un recorrido de la burbuja saca fecha y hora de `inicio` (antes decía undefined)', () => {
+  const { fechaHoraDe } = globalThis.window.Textos;
+  assert.deepEqual(fechaHoraDe({ inicio: '2026-12-05T15:31:12.000Z' }), { fecha: '2026-12-05', hora: '15:31' });
+  // el que grabó la web ya las trae
+  assert.deepEqual(fechaHoraDe({ fecha: '2026-12-04', hora: '18:31', inicio: '2026-12-04T18:31:00.000Z' }),
+    { fecha: '2026-12-04', hora: '18:31' });
+  // sin nada, vacío en vez de «undefined»
+  assert.deepEqual(fechaHoraDe({}), { fecha: '', hora: '' });
+});
+
+test('los modos de la burbuja se pintan con nombre e icono de bici', () => {
+  const { MODO, iconoDe } = globalThis.window.Textos;
+  assert.equal(MODO.convencional, 'bici');
+  assert.equal(iconoDe('convencional'), '🚲');
+  assert.equal(iconoDe('montana'), '🚵');
+  assert.equal(iconoDe('andando'), '🚶');
+  assert.equal(iconoDe('loquesea'), '🏃');
+});

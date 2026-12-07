@@ -377,8 +377,10 @@ const MODOS = [
     async function cargarHistorial({ mas = false } = {}) {
       try {
         const limite = mas ? estado.historial.length + 50 : 50;
-        const recorridos = await ALM.historial(limite);
-        estado.historial = recorridos || [];
+        const crudos = (await ALM.historial(limite)) || [];
+        // la burbuja guarda solo `inicio`: sin esto, el título decía «undefined»
+        const recorridos = crudos.map((a) => ({ ...a, ...window.Textos.fechaHoraDe(a) }));
+        estado.historial = recorridos;
         estado.historialCargado = true;
         estado.hoy = estado.historial.filter((a) => diaDe(a) === hoyDe());
         if (!estado.historial.length) estado.historialCargado = true;
@@ -403,7 +405,9 @@ const MODOS = [
         const recorrido = await ALM.recorrido(id);
         ui.historial = false;
         ui.detalleId = recorrido.id;
-        ui.detalleTitulo = `${fechaCorta(recorrido.fecha)} ${recorrido.hora} · ${num(recorrido.km, 2)} km`;
+        const cuando = window.Textos.fechaHoraDe(recorrido);
+        const dia = cuando.fecha ? fechaCorta(cuando.fecha) : 'sin fecha';
+        ui.detalleTitulo = `${dia} ${cuando.hora} · ${num(recorrido.km, 2)} km`.replace(/\s+/g, ' ').trim();
         // la asistencia solo se nombra en la bici eléctrica (ver textos.js)
         ui.detalleResumen = window.Textos.resumenRecorrido(recorrido, iconos);
         ui.detalle = true;
@@ -1998,6 +2002,7 @@ const MODOS = [
       alternarRadial, elegirModo, abrirAjustes, abrirHistorial, guardarPeso,
       historial: computed(() => estado.historial),
       abrirRecorrido, cerrarDetalle, volverAlHistorial, verMasHistorial, hoyDe, fechaCorta,
+      iconoDe: (m) => window.Textos.iconoDe(m),
       comenzar, parar,
       abrirDestino, buscarDestinos, elegirDestino, elegirModoRuta, alternarPasos,
       guardarFavorito, confirmarNombre, cancelarNombre, borrarFavorito, esFavorito, limpiarRuta,
