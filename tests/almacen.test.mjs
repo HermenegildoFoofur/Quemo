@@ -153,3 +153,39 @@ test('con índice, solo se descargan los recorridos que se van a enseñar', asyn
   assert.equal(lista.length, 2);
   assert.equal(descargas, 2, 'solo los dos visibles, no los cinco');
 });
+
+test('un recorrido nuevo que no está en el índice (lo graba la burbuja) se añade solo', async () => {
+  const { Almacen, mem } = montar();
+  mem.setItem('quemo.remoto.direccion', 'ana@uno.test');
+  const fichas = {
+    'burbuja-100.json': { ETag: '"b1"' },
+    'burbuja-200.json': { ETag: '"b2"' },
+    'burbuja-300.json': { ETag: '"b3"' },   // este no está en el índice
+  };
+  let indice = { v: 1, items: [
+    { id: 'burbuja-100', inicio: '2026-12-01T10:00:00Z' },
+    { id: 'burbuja-200', inicio: '2026-12-02T10:00:00Z' },
+  ] };
+  const descargados = [];
+  Almacen.remoto.scope = {
+    getListing: async () => fichas,
+    getFile: async (ruta) => {
+      if (ruta === 'indice.json') return { data: JSON.stringify(indice) };
+      descargados.push(ruta);
+      const id = ruta.split('/')[1].replace('.json', '');
+      return { data: JSON.stringify({ id, inicio: id === 'burbuja-300' ? '2026-12-03T10:00:00Z' : '2026-12-01T10:00:00Z', km: 3, minutos: 15 }) };
+    },
+    storeFile: async (tipo, ruta, texto) => {
+      if (ruta === 'indice.json') indice = JSON.parse(texto);
+    },
+  };
+  // los dos que ya estaban en el índice, en la caché local
+  await window.Cache.guardar('ana@uno.test|actividades/burbuja-100.json', { id: 'burbuja-100', inicio: '2026-12-01T10:00:00Z', km: 3, minutos: 15 }, '"b1"');
+  await window.Cache.guardar('ana@uno.test|actividades/burbuja-200.json', { id: 'burbuja-200', inicio: '2026-12-02T10:00:00Z', km: 3, minutos: 15 }, '"b2"');
+
+  const lista = await Almacen.historial(20);
+  assert.equal(lista.length, 3, 'sale también el de la burbuja');
+  assert.deepEqual(descargados, ['actividades/burbuja-300.json'], 'solo se descarga el que faltaba');
+  assert.equal(indice.items.length, 3);
+  assert.equal(indice.items[0].id, 'burbuja-300', 'y queda el primero por ser el más nuevo');
+});
