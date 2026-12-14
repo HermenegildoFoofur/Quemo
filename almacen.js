@@ -491,9 +491,11 @@
      * ETags) y solo se descargan los documentos nuevos o cambiados. Un recorrido grabado ya
      * no cambia, así que en el uso normal esto es una petición y ni un documento.
      */
-    async actividades(dia) {
+    async actividades(dia, progreso) {
       const fichas = await this.lista('actividades');
       const cuenta = this.direccion() || 'local';
+      const total = Object.keys(fichas).length;
+      let hechos = 0;
       const todas = [];
       for (const n of Object.keys(fichas)) {
         const clave = `${cuenta}|actividades/${n}`;
@@ -514,12 +516,14 @@
         if (dia && String(doc.fecha || doc.inicio || '').slice(0, 10) !== dia) continue;
         const { puntos, ...cabecera } = doc;
         todas.push(cabecera);
+        hechos += 1;
+        if (typeof progreso === 'function') { try { progreso(hechos, total); } catch (_) { /* nada */ } }
       }
       return todas.sort((x, y) => String(y.inicio).localeCompare(String(x.inicio)));
     },
 
-    async historial(limite = 60) {
-      const todas = await this.actividades();
+    async historial(limite = 60, progreso) {
+      const todas = await this.actividades(null, progreso);
       return todas.slice(0, limite);
     },
 
@@ -738,7 +742,7 @@
 
     // y los métodos, en corto, para no escribir «Almacen.almacen.x()»
     actividades: (d) => activo.actividades(d),
-    historial: (l) => activo.historial(l),
+    historial: (l, progreso) => activo.historial(l, progreso),
     recorrido: (id) => activo.recorrido(id),
     guardarActividad: (a) => activo.guardarActividad(a),
     peso: () => activo.peso(),

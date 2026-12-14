@@ -119,6 +119,7 @@ createApp({
       brújula: 0,             // grados a girar para poner la ruta de frente (modo «sigue»)
       horaVivo: Date.now(),   // se refresca cada 30 s para que «llegas a las…» no se quede viejo
       aviso: '', avisoTipo: 'info',
+      cargando: false, cargandoTexto: '',
     });
 
     const estado = reactive({
@@ -377,7 +378,11 @@ const MODOS = [
     async function cargarHistorial({ mas = false } = {}) {
       try {
         const limite = mas ? estado.historial.length + 50 : 50;
-        const crudos = (await ALM.historial(limite)) || [];
+        ui.cargando = true;
+        ui.cargandoTexto = 'Leyendo tu almacén…';
+        const crudos = (await ALM.historial(limite, (hechos, total) => {
+          ui.cargandoTexto = total ? `Leyendo tu almacén… ${hechos} de ${total}` : 'Leyendo tu almacén…';
+        })) || [];
         // la burbuja guarda solo `inicio`: sin esto, el título decía «undefined»
         const recorridos = crudos.map((a) => window.Textos.normalizarRecorrido(a));
         estado.historial = recorridos;
@@ -386,6 +391,9 @@ const MODOS = [
         if (!estado.historial.length) estado.historialCargado = true;
       } catch (err) {
         aviso(`No pude leer el historial (${err.message}).`, 'alerta');
+      } finally {
+        ui.cargando = false;
+        ui.cargandoTexto = '';
       }
     }
 
@@ -1965,7 +1973,10 @@ const MODOS = [
       cargarCuentas();
       // con remoteStorage, hasta que la biblioteca no está lista no hay nada que leer:
       // pedir el historial antes daba una lista vacía y parecía que se habían perdido los datos.
+      ui.cargando = true;
+      ui.cargandoTexto = 'Abriendo tu almacén…';
       try { await (window.Almacen?.listo ? window.Almacen.listo() : Promise.resolve()); } catch (_) { /* nada */ }
+      ui.cargando = false;
       // si venimos de autorizar, que se vea en pantalla lo que ha pasado
       const canje = localStorage.getItem('quemo.remoto.ultimoCanje');
       if (canje) {
