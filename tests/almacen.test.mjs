@@ -100,12 +100,29 @@ test('los recorridos salen de la caché y solo se descarga lo nuevo', async () =
     },
   };
 
-  // 'a' ya está en la caché con la misma ETag: no debe pedirse
-  await window.Cache.guardar('ana@uno.test|actividades/a.json', { id: 'a', inicio: '2026-12-01T10:00:00Z', fecha: '2026-12-01' }, '"e1"');
+  // 'a' ya está en la caché con la misma ETag: no debe pedirse (con datos de verdad)
+  await window.Cache.guardar('ana@uno.test|actividades/a.json',
+    { id: 'a', inicio: '2026-12-01T10:00:00Z', fecha: '2026-12-01', km: 12.5, minutos: 40 }, '"e1"');
 
   const lista = await Almacen.actividades();
   assert.equal(lista.length, 2, 'salen los dos recorridos');
   assert.equal(descargas, 1, 'solo se descargó el que no estaba en la caché');
   assert.deepEqual(lista.map((a) => a.id).sort(), ['a', 'b']);
   assert.ok(!lista.some((a) => 'puntos' in a), 'las cabeceras no arrastran los puntos');
+});
+
+
+test('una copia local vacía no se sirve: se vuelve a pedir al almacén', async () => {
+  const { Almacen, mem } = montar();
+  mem.setItem('quemo.remoto.direccion', 'ana@uno.test');
+  Almacen.remoto.scope = {
+    getListing: async () => ({ 'a.json': { ETag: '"e1"' } }),
+    getFile: async () => ({ data: JSON.stringify({ id: 'a', inicio: '2026-12-01T10:00:00Z', km: 9.9, minutos: 30 }) }),
+  };
+  // lo que quedó guardado en su día: un documento sin nada
+  await window.Cache.guardar('ana@uno.test|actividades/a.json', {}, '"e1"');
+
+  const lista = await Almacen.actividades();
+  assert.equal(lista.length, 1);
+  assert.equal(lista[0].km, 9.9, 'el dato bueno viene del almacén, no de la copia vacía');
 });

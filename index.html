@@ -213,6 +213,11 @@
              :value="almacen.direccion">
       <button id="btn-remoto" class="chico" @click="conectarRemoto()">Conectar</button>
     </div>
+    <div class="fila-input">
+      <button id="btn-recargar" class="chico" @click="vaciarCache()">
+        Recargar los recorridos del almacén
+      </button>
+    </div>
     <p class="nota">¿No tienes almacén? Cualquier servidor de remoteStorage vale (por ejemplo, uno
       propio con <a href="https://github.com/FreedomBox/remotestorage-server" target="_blank"
       rel="noopener noreferrer">remoteStorage Server</a>).</p>

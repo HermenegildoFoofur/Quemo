@@ -544,6 +544,25 @@ const MODOS = [
 
     /* Al añadir un remoteStorage o cambiar de cuenta SIEMPRE se pregunta antes qué hacer con
        lo que ya hay: traerlo (fusionando) o empezar vacío. Nunca se decide por su cuenta. */
+    /**
+     * Tirar la copia local de este almacén y volver a pedirlo todo. Para cuando algo se ve
+     * raro y no hay que esperar a que cambien las ETags.
+     */
+    async function vaciarCache() {
+      const dir = almacenEstado.direccion || (window.Almacen?.remoto?.direccion ? window.Almacen.remoto.direccion() : '');
+      if (!dir || !window.Cache) return;
+      almacenEstado.nota = 'Recargando desde el almacén…';
+      try {
+        await window.Cache.borrarCuenta(dir);
+        estado.historialCargado = false;
+        await cargarHistorial({ mas: false });
+        await refrescaHoy();
+        almacenEstado.nota = `Recargado: ${estado.historial.length} recorridos.`;
+      } catch (e) {
+        almacenEstado.nota = 'No pude recargar: ' + (e && e.message ? e.message : e);
+      }
+    }
+
     /** Cambiar entre remoteStorage y Solid. */
     function cambiarTipo(cual) {
       const tipo = cual === 'solid' ? 'solid' : 'remotestorage';
@@ -1996,7 +2015,7 @@ const MODOS = [
       textoLlegada, textoFaltaKm, totalHoy, iconoModo, claveActual,
       hora: computed(() => ui.horaVivo),
       num, kms, etiquetaDe,
-      almacen: almacenEstado, conectarRemoto, probarRemoto, cambiarTipo,
+      almacen: almacenEstado, conectarRemoto, probarRemoto, cambiarTipo, vaciarCache,
       nombreCuenta,
       cuentas, usarCuenta, olvidarCuenta, alternarCuentas, elegirCuenta, configurarCuentas,
       alternarRadial, elegirModo, abrirAjustes, abrirHistorial, guardarPeso,

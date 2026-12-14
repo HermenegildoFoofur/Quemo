@@ -21,6 +21,16 @@
 
   /** Qué clase de almacén es el que está en uso. */
   const tipoVivo = () => (localStorage.getItem(CLAVE_TIPO) === 'solid' ? 'solid' : 'remotestorage');
+
+  /**
+   * ¿Esto es un recorrido de verdad? Sirve para no fiarse de una copia local vacía: un
+   * documento bueno trae al menos un identificador y una fecha, y algo de recorrido.
+   */
+  const recorridoUtil = (d) => Boolean(
+    d && typeof d === 'object' && !Array.isArray(d)
+    && (d.id || d.inicio || d.fecha)
+    && (d.km != null || d.minutos != null || (Array.isArray(d.puntos) && d.puntos.length)),
+  );
   const CARPETA = 'quemo';
 
   /* --------------------------------------------------------------- Mongo */
@@ -491,11 +501,14 @@
         let doc = null;
         if (window.Cache) {
           const guardado = await window.Cache.leer(clave);
-          if (guardado && guardado.etag === etag && guardado.cuerpo) doc = guardado.cuerpo;
+          // la copia local solo vale si además PARECE un recorrido: si en su día se guardó
+          // un documento vacío o la respuesta de un listado, con la misma ETag se servía
+          // para siempre y parecía que el almacén no tenía datos
+          if (guardado && guardado.etag === etag && recorridoUtil(guardado.cuerpo)) doc = guardado.cuerpo;
         }
         if (!doc) {
           doc = await this.leer(`actividades/${n}`);
-          if (doc && window.Cache) await window.Cache.guardar(clave, doc, etag);
+          if (doc && window.Cache && recorridoUtil(doc)) await window.Cache.guardar(clave, doc, etag);
         }
         if (!doc) continue;
         if (dia && String(doc.fecha || doc.inicio || '').slice(0, 10) !== dia) continue;
