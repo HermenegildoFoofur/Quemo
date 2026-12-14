@@ -377,7 +377,7 @@ const MODOS = [
 
     async function cargarHistorial({ mas = false } = {}) {
       try {
-        const limite = mas ? estado.historial.length + 50 : 50;
+        const limite = mas ? estado.historial.length + 20 : 20;   // de veinte en veinte
         ui.cargando = true;
         ui.cargandoTexto = 'Leyendo tu almacén…';
         const crudos = (await ALM.historial(limite, (hechos, total) => {

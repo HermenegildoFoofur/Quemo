@@ -491,40 +491,97 @@
      * ETags) y solo se descargan los documentos nuevos o cambiados. Un recorrido grabado ya
      * no cambia, así que en el uso normal esto es una petición y ni un documento.
      */
-    async actividades(dia, progreso) {
-      const fichas = await this.lista('actividades');
-      const cuenta = this.direccion() || 'local';
-      const total = Object.keys(fichas).length;
-      let hechos = 0;
-      const todas = [];
-      for (const n of Object.keys(fichas)) {
-        const clave = `${cuenta}|actividades/${n}`;
-        const etag = (fichas[n] && fichas[n].ETag) || '';
-        let doc = null;
-        if (window.Cache) {
-          const guardado = await window.Cache.leer(clave);
-          // la copia local solo vale si además PARECE un recorrido: si en su día se guardó
-          // un documento vacío o la respuesta de un listado, con la misma ETag se servía
-          // para siempre y parecía que el almacén no tenía datos
-          if (guardado && guardado.etag === etag && recorridoUtil(guardado.cuerpo)) doc = guardado.cuerpo;
-        }
-        if (!doc) {
-          doc = await this.leer(`actividades/${n}`);
-          if (doc && window.Cache && recorridoUtil(doc)) await window.Cache.guardar(clave, doc, etag);
-        }
-        if (!doc) continue;
-        if (dia && String(doc.fecha || doc.inicio || '').slice(0, 10) !== dia) continue;
-        const { puntos, ...cabecera } = doc;
-        todas.push(cabecera);
-        hechos += 1;
-        if (typeof progreso === 'function') { try { progreso(hechos, total); } catch (_) { /* nada */ } }
-      }
-      return todas.sort((x, y) => String(y.inicio).localeCompare(String(x.inicio)));
+    /* --- índice ---
+       Se descargan solo los recorridos que se van a enseñar. Para saber cuáles son los
+       últimos hace falta que alguien lo diga: en `quemo/indice.json` va una lista pequeña
+       [{id, inicio}] de más nuevo a más viejo. Si falta o está atrasado (por ejemplo, porque
+       los grabó la burbuja del móvil), se completa con los que falten. */
+
+    async indiceLeer() {
+      try {
+        const idx = await this.leer('indice.json');
+        return idx && Array.isArray(idx.items) ? idx.items : null;
+      } catch (_) { return null; }
     },
 
-    async historial(limite = 60, progreso) {
-      const todas = await this.actividades(null, progreso);
-      return todas.slice(0, limite);
+    async indiceEscribir(items) {
+      try { await this.poner('indice.json', { v: 1, items }); } catch (_) { /* sin índice se sigue */ }
+      return items;
+    },
+
+    /** Un documento de recorrido, tirando de la copia local si la ETag cuadra. */
+    async documento(id, fichas, cuenta) {
+      const n = `${id}.json`;
+      const etag = (fichas[n] && fichas[n].ETag) || '';
+      const clave = `${cuenta}|actividades/${n}`;
+      let doc = null;
+      if (window.Cache) {
+        const guardado = await window.Cache.leer(clave);
+        // la copia local solo vale si además PARECE un recorrido
+        if (guardado && guardado.etag === etag && recorridoUtil(guardado.cuerpo)) doc = guardado.cuerpo;
+      }
+      if (!doc) {
+        doc = await this.leer(`actividades/${n}`);
+        if (doc && window.Cache && recorridoUtil(doc)) await window.Cache.guardar(clave, doc, etag);
+      }
+      return doc;
+    },
+
+    /** Deja el índice al día con lo que hay en la carpeta. Devuelve la lista ordenada. */
+    async indiceAlDia(fichas, progreso) {
+      const cuenta = this.direccion() || 'local';
+      const ids = Object.keys(fichas).map((n) => n.replace(/\.json$/, ''));
+      const guardado = await this.indiceLeer();
+      let items = guardado || [];
+      const conocidos = new Set(items.map((x) => x.id));
+      const faltan = ids.filter((id) => !conocidos.has(id));
+      if (!guardado || faltan.length) {
+        const pendientes = guardado ? faltan : ids;
+        let hechos = 0;
+        for (const id of pendientes) {
+          const doc = await this.documento(id, fichas, cuenta);
+          if (doc) items.push({ id, inicio: String(doc.inicio || doc.fecha || '') });
+          hechos += 1;
+          if (typeof progreso === 'function') { try { progreso(hechos, pendientes.length); } catch (_) { /* nada */ } }
+        }
+        const vivos = new Set(ids);
+        items = items.filter((x) => vivos.has(x.id));
+        items.sort((a, b) => String(b.inicio).localeCompare(String(a.inicio)));
+        await this.indiceEscribir(items);
+      }
+      return items;
+    },
+
+    /** Los últimos `limite` recorridos, en cabecera (sin los puntos). */
+    async historial(limite = 20, progreso) {
+      const fichas = await this.lista('actividades');
+      const items = await this.indiceAlDia(fichas, progreso);
+      const cuenta = this.direccion() || 'local';
+      const visibles = items.slice(0, limite);
+      const salida = [];
+      for (let i = 0; i < visibles.length; i += 1) {
+        const doc = await this.documento(visibles[i].id, fichas, cuenta);
+        if (!doc) continue;
+        const { puntos, ...cabecera } = doc;
+        salida.push(cabecera);
+        if (typeof progreso === 'function') { try { progreso(i + 1, visibles.length); } catch (_) { /* nada */ } }
+      }
+      return salida;
+    },
+
+    async actividades(dia, progreso) {
+      const fichas = await this.lista('actividades');
+      const items = await this.indiceAlDia(fichas, progreso);
+      const cuenta = this.direccion() || 'local';
+      const suyos = dia ? items.filter((x) => String(x.inicio || '').slice(0, 10) === dia) : items;
+      const salida = [];
+      for (const it of suyos) {
+        const doc = await this.documento(it.id, fichas, cuenta);
+        if (!doc) continue;
+        const { puntos, ...cabecera } = doc;
+        salida.push(cabecera);
+      }
+      return salida;
     },
 
     async recorrido(id) {
@@ -535,6 +592,14 @@
       const id = String(act.id || `a${Date.now().toString(36)}`);
       const doc = { ...act, id };
       await this.poner(`actividades/${id}.json`, doc);
+      // que el índice sepa de este sin releer la carpeta entera
+      try {
+        const items = (await this.indiceLeer()) || [];
+        const limpio = items.filter((x) => x.id !== id);
+        limpio.unshift({ id, inicio: String(doc.inicio || doc.fecha || '') });
+        limpio.sort((a, b) => String(b.inicio).localeCompare(String(a.inicio)));
+        await this.indiceEscribir(limpio);
+      } catch (_) { /* si falla, se arregla solo en la próxima lectura */ }
       return doc;
     },
 

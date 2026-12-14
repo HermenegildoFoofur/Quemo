@@ -92,11 +92,16 @@ test('los recorridos salen de la caché y solo se descarga lo nuevo', async () =
     'b.json': { ETag: '"e2"' },
   };
   let descargas = 0;
+  let indice = null;
   Almacen.remoto.scope = {
     getListing: async () => fichas,
     getFile: async (ruta) => {
+      if (ruta === 'indice.json') return indice ? { data: JSON.stringify(indice) } : { data: undefined };
       descargas += 1;
-      return { data: JSON.stringify({ id: ruta.split('/')[1].replace('.json', ''), inicio: '2026-12-01T10:00:00Z', fecha: '2026-12-01' }) };
+      return { data: JSON.stringify({ id: ruta.split('/')[1].replace('.json', ''), inicio: '2026-12-01T10:00:00Z', fecha: '2026-12-01', km: 5, minutos: 20 }) };
+    },
+    storeFile: async (tipo, ruta, texto) => {
+      if (ruta === 'indice.json') indice = JSON.parse(texto);
     },
   };
 
@@ -104,7 +109,7 @@ test('los recorridos salen de la caché y solo se descarga lo nuevo', async () =
   await window.Cache.guardar('ana@uno.test|actividades/a.json',
     { id: 'a', inicio: '2026-12-01T10:00:00Z', fecha: '2026-12-01', km: 12.5, minutos: 40 }, '"e1"');
 
-  const lista = await Almacen.actividades();
+  const lista = await Almacen.historial(20);
   assert.equal(lista.length, 2, 'salen los dos recorridos');
   assert.equal(descargas, 1, 'solo se descargó el que no estaba en la caché');
   assert.deepEqual(lista.map((a) => a.id).sort(), ['a', 'b']);
@@ -125,4 +130,26 @@ test('una copia local vacía no se sirve: se vuelve a pedir al almacén', async 
   const lista = await Almacen.actividades();
   assert.equal(lista.length, 1);
   assert.equal(lista[0].km, 9.9, 'el dato bueno viene del almacén, no de la copia vacía');
+});
+
+test('con índice, solo se descargan los recorridos que se van a enseñar', async () => {
+  const { Almacen, mem } = montar();
+  mem.setItem('quemo.remoto.direccion', 'ana@uno.test');
+  const fichas = {};
+  for (let i = 1; i <= 5; i += 1) fichas[`r${i}.json`] = { ETag: `"e${i}"` };
+  let descargas = 0;
+  const indice = { v: 1, items: [1, 2, 3, 4, 5].map((i) => ({ id: `r${i}`, inicio: `2026-12-0${6 - i}T10:00:00Z` })) };
+  Almacen.remoto.scope = {
+    getListing: async () => fichas,
+    getFile: async (ruta) => {
+      if (ruta === 'indice.json') return { data: JSON.stringify(indice) };
+      descargas += 1;
+      return { data: JSON.stringify({ id: ruta.split('/')[1].replace('.json', ''), inicio: '2026-12-01T10:00:00Z', km: 1, minutos: 5 }) };
+    },
+    storeFile: async () => {},
+  };
+
+  const lista = await Almacen.historial(2);
+  assert.equal(lista.length, 2);
+  assert.equal(descargas, 2, 'solo los dos visibles, no los cinco');
 });
