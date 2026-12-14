@@ -379,7 +379,7 @@ const MODOS = [
         const limite = mas ? estado.historial.length + 50 : 50;
         const crudos = (await ALM.historial(limite)) || [];
         // la burbuja guarda solo `inicio`: sin esto, el título decía «undefined»
-        const recorridos = crudos.map((a) => ({ ...a, ...window.Textos.fechaHoraDe(a) }));
+        const recorridos = crudos.map((a) => window.Textos.normalizarRecorrido(a));
         estado.historial = recorridos;
         estado.historialCargado = true;
         estado.hoy = estado.historial.filter((a) => diaDe(a) === hoyDe());

@@ -41,6 +41,30 @@ window.Textos = (() => {
     return { fecha, hora };
   }
 
+  /** El número, o null si no es un número de verdad (así no sale «NaN» nunca). */
+  const numero = (x) => {
+    const n = Number(x);
+    return Number.isFinite(n) ? n : null;
+  };
+
+  /**
+   * Un recorrido listo para pintar: fecha y hora, números saneados y una marca de «incompleto»
+   * cuando el documento no trae distancia, duración o calorías. Antes esos casos salían como
+   * «0,0 km · min · NaN kcal», que no dice nada y asusta.
+   */
+  function normalizarRecorrido(a) {
+    const cuando = fechaHoraDe(a);
+    const km = numero(a && a.km);
+    const minutos = numero(a && a.minutos);
+    const kcal = numero(a && a.kcal);
+    return {
+      ...a,
+      ...cuando,
+      km, minutos, kcal,
+      incompleto: km === null || minutos === null || kcal === null,
+    };
+  }
+
   /** «🚶 andando · 42 min · 210 kcal · media 4,2 km/h · 320 puntos». */
   function resumenRecorrido(r, iconos = {}) {
     const modo = String((r && r.modo) || '');
@@ -50,13 +74,13 @@ window.Textos = (() => {
       ? ` (asistencia ${r.asistencia})`
       : '';
     const num = (x, dec = 1) => Number(x || 0).toFixed(dec).replace('.', ',');
-    const minutos = Math.round(Number(r && r.minutos) || 0);
-    const kcal = Math.round(Number(r && r.kcal) || 0);
+    const minutos = Math.round(numero(r && r.minutos) ?? 0);
+    const kcal = Math.round(numero(r && r.kcal) ?? 0);
     const puntos = ((r && r.puntos) || []).length;
     return `${iconos[modo] || iconoDe(modo)} ${nombre}${asistencia} · `
       + `${minutos} min · ${kcal} kcal · `
       + `media ${num(r && r.velocidadMedia)} km/h · ${puntos} puntos`;
   }
 
-  return { MODO, ICONO, iconoDe, fechaHoraDe, resumenRecorrido };
+  return { MODO, ICONO, iconoDe, fechaHoraDe, normalizarRecorrido, resumenRecorrido };
 })();

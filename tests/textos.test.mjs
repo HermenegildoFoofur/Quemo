@@ -59,3 +59,16 @@ test('los modos de la burbuja se pintan con nombre e icono de bici', () => {
   assert.equal(iconoDe('andando'), '🚶');
   assert.equal(iconoDe('loquesea'), '🏃');
 });
+
+test('un documento sin distancia, tiempo ni calorías no pinta NaN: se marca incompleto', () => {
+  const { normalizarRecorrido, resumenRecorrido } = globalThis.window.Textos;
+  const r = normalizarRecorrido({ modo: 'bici', inicio: '2026-12-05T10:00:00.000Z' });
+  assert.equal(r.incompleto, true);
+  assert.equal(r.km, null);
+  assert.deepEqual([r.fecha, r.hora], ['2026-12-05', '10:00']);
+  const texto = resumenRecorrido(r, {});
+  assert.ok(!texto.includes('NaN'), texto);
+  // y uno completo no se marca
+  const bueno = normalizarRecorrido({ modo: 'bici', km: 12.5, minutos: 40, kcal: 300 });
+  assert.equal(bueno.incompleto, false);
+});

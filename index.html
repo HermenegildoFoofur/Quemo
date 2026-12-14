@@ -348,9 +348,11 @@
     <h2>Historial</h2>
     <ul id="lista-hoy">
       <li v-for="a in historial" :key="a.id" @click="abrirRecorrido(a.id)">
-        <b>{{ a.fecha === hoyDe() ? 'Hoy' : fechaCorta(a.fecha) }}</b> {{ a.hora }} —
+        <b>{{ a.fecha === hoyDe() ? 'Hoy' : fechaCorta(a.fecha) }}</b> {{ a.hora }}
+        <template v-if="a.incompleto"> — {{ iconoDe(a.modo) }} <i>datos incompletos</i> {{ a.km === null ? '' : num(a.km, 1) + ' km' }}</template>
+        <template v-else> —
         {{ iconoDe(a.modo) }} {{ num(a.km, 1) }} km · {{ a.minutos }} min ·
-        {{ Math.round(a.kcal) }} kcal
+        {{ Math.round(a.kcal) }} kcal</template>
         <small v-if="a.tieneDibujo !== false">ver ruta ▸</small>
       </li>
     </ul>
