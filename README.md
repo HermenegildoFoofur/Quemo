@@ -3,6 +3,13 @@
 Registro de recorridos en bici o andando, con GPS, desde el navegador. Sin servidor, sin
 cuentas y sin base de datos: **tus datos se guardan en tu propio remoteStorage**.
 
+### 👉 [Abrir la app: hermenegildofoofur.github.io/Quemo](https://hermenegildofoofur.github.io/Quemo/)
+
+Se usa desde el navegador y se puede instalar como aplicación (PWA). Para grabar hace falta
+HTTPS (GitHub Pages ya lo da) y una dirección de remoteStorage. La pareja del móvil es
+[Quémo Burbuja](https://hermenegildofoofur.github.io/quemo-burbuja/), la burbuja flotante que
+graba sobre cualquier app.
+
 ## Qué hace
 
 - Graba recorridos con el GPS del móvil: distancia, tiempo, velocidad media y en movimiento,
